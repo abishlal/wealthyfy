@@ -136,19 +136,11 @@ class ExpenseService:
     async def update_expense(self, expense_id: UUID, expense_data: ExpenseCreate):
         # Note: Split logic update is complex, usually handled by delete/re-create or distinct logic
         # For now, let's keep it simple and just update the expense table
-        data = expense_data.dict()
-        # Remove fields not in Expense model
-        for field in [
-            "who_paid",
-            "split_type",
-            "friend_id",
-            "friend_share",
-            "total_amount",
-            "is_shared",
-            "total_people",
-            "friend_shares",
-        ]:
-            data.pop(field, None)
+        # Only send real Expense columns to the UPDATE. The request also carries
+        # split fields (splits, who_paid, friend_id, ...) that are not columns,
+        # and SQLAlchemy rejects any unknown key, which made every edit fail.
+        editable = {"purchase_date", "item", "amount", "category_id", "account_id", "notes"}
+        data = {k: v for k, v in expense_data.model_dump().items() if k in editable}
 
         query = (
             update(Expense)
