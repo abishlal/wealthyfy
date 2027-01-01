@@ -77,19 +77,23 @@ export const renewToken = (): Promise<User | null> => {
 // Tokens with less than this many seconds left are renewed before use.
 const MIN_TOKEN_LIFETIME_SECONDS = 30;
 
+export type TokenResult = { token: string | null; renewFailed: boolean };
+
 // Returns an access token that is valid for at least a short while,
 // renewing it first when it has expired or is about to.
-export const getValidAccessToken = async (): Promise<string | null> => {
+export const getValidAccessToken = async (): Promise<TokenResult> => {
     const user = await userManager.getUser();
     if (!user) {
-        return null;
+        return { token: null, renewFailed: false };
     }
     const expiresIn = user.expires_in;
     if (!user.expired && (expiresIn === undefined || expiresIn > MIN_TOKEN_LIFETIME_SECONDS)) {
-        return user.access_token;
+        return { token: user.access_token, renewFailed: false };
     }
     const renewed = await renewToken();
-    return renewed?.access_token ?? null;
+    return renewed?.access_token
+        ? { token: renewed.access_token, renewFailed: false }
+        : { token: null, renewFailed: true };
 };
 
 // Guard against a redirect loop (for example when the backend rejects every
