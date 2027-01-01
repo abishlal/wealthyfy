@@ -13,12 +13,18 @@ import Settings from './pages/Settings';
 import Budgets from './pages/Budgets';
 import Planning from './pages/Planning';
 import Receivables from './pages/Receivables';
-// The axios interceptor is now statically defined in api/axios.ts
+import { enableAuth, isInSilentRenewFrame, isRenewError } from './auth/userManager';
+// The axios interceptor is statically defined in api/axios.ts
 // to prevent race conditions on page refresh.
 
 function App() {
   const auth = useAuth();
-  const enableAuth = import.meta.env.VITE_ENABLE_AUTH === 'true';
+
+  // Inside the hidden silent-renew iframe, AuthProvider only needs to hand the
+  // result back to the main window. Don't render the app or start a login there.
+  if (enableAuth && isInSilentRenewFrame) {
+    return null;
+  }
 
   // Wait for the auth provider to finish initializing before rendering
   // This prevents Dashboard from fetching before the interceptor has the token
@@ -26,8 +32,12 @@ function App() {
     return <div className="flex items-center justify-center min-h-screen text-gray-500">Loading your profile...</div>;
   }
 
-  // Handle errors that occur during the authentication process
-  if (enableAuth && auth.error) {
+  // Handle errors that occur during the authentication process.
+  // A failed background token renew is not fatal: the API client retries the
+  // renew when it needs a token, and sends you to login only if that fails.
+  // Previously this replaced the whole app with an error screen, which looked
+  // like being logged out every few minutes.
+  if (enableAuth && auth.error && !isRenewError(auth.error)) {
     if (auth.error.message.includes("No matching state found in storage")) {
       window.history.replaceState({}, document.title, window.location.pathname);
       window.location.reload();
