@@ -20,6 +20,20 @@ AUTHENTIK_CLIENT_ID = os.getenv("AUTHENTIK_CLIENT_ID", "dummy-client-id")
 ENABLE_AUTH = os.getenv("ENABLE_AUTH", "false").lower() == "true"
 
 
+def _parse_leeway(raw: Optional[str], default: int = 30) -> int:
+    """Seconds of clock difference allowed when checking token expiry."""
+    try:
+        value = int(raw) if raw not in (None, "") else default
+    except ValueError:
+        return default
+    return max(value, 0)
+
+
+# Small allowance for clock differences between the Authentik server and this
+# backend, so a valid token isn't rejected as expired a little early.
+JWT_LEEWAY_SECONDS = _parse_leeway(os.getenv("JWT_LEEWAY_SECONDS"))
+
+
 JWKS_URL = f"{AUTHENTIK_ISSUER.rstrip('/')}/jwks/"
 
 # Cache for JWKS keys: dict of kid -> public key
@@ -123,6 +137,7 @@ async def get_current_user(token: Optional[str] = Depends(oauth2_scheme)) -> Use
             audience=AUTHENTIK_CLIENT_ID,
             issuer=AUTHENTIK_ISSUER,
             options={"verify_exp": True},
+            leeway=JWT_LEEWAY_SECONDS,
         )
 
         print(f"DEBUG: JWT validated successfully. Sub: {payload.get('sub')}")
