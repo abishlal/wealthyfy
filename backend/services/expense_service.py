@@ -140,7 +140,7 @@ class ExpenseService:
         # split fields (splits, who_paid, friend_id, ...) that are not columns,
         # and SQLAlchemy rejects any unknown key, which made every edit fail.
         editable = {"purchase_date", "item", "amount", "category_id", "account_id", "notes"}
-        data = {k: v for k, v in expense_data.dict().items() if k in editable}
+        data = {k: v for k, v in expense_data.model_dump().items() if k in editable}
 
         query = (
             update(Expense)
